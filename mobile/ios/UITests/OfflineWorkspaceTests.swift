@@ -13,7 +13,7 @@ final class OfflineWorkspaceTests: XCTestCase {
         XCTAssertTrue(exam.waitForExistence(timeout: 30), "The bundled exam list should load offline")
         exam.tap()
 
-        let paper = web.links["DEMO-1024"].firstMatch
+        let paper = web.links.matching(NSPredicate(format: "label IN %@", ["DEMO-1024", "Open paper DEMO-1024"])).firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 10))
         paper.tap()
 
