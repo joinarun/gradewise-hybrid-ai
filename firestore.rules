@@ -1,0 +1,138 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function teacherOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.schoolTeacher == true
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function examPath(uid, examId) {
+      return /databases/$(database)/documents/teachers/$(uid)/exams/$(examId);
+    }
+    function activeExam(uid, examId) {
+      return get(examPath(uid, examId)).data.lifecycle == 'active';
+    }
+    function activeSubmission(uid, examId, submissionId) {
+      return get(/databases/$(database)/documents/teachers/$(uid)/exams/$(examId)/submissions/$(submissionId)).data.lifecycle == 'active';
+    }
+    function boundedString(value, limit) {
+      return value is string && value.size() > 0 && value.size() <= limit;
+    }
+    function newUpload(data) {
+      return data.lifecycle == 'uploading'
+        && data.uploadExpiresAt is timestamp
+        && data.uploadExpiresAt > request.time
+        && data.uploadExpiresAt <= request.time + duration.value(11, 'm');
+    }
+    function closingUpload() {
+      return resource.data.lifecycle == 'uploading'
+        && request.resource.data.lifecycle in ['active', 'upload_failed']
+        && request.resource.data.uploadExpiresAt == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lifecycle', 'uploadExpiresAt']);
+    }
+    function fileMetadata(value, path, maxBytes, isExam) {
+      return value is map && value.keys().hasOnly(['name', 'mimeType', 'path', 'size'])
+        && boundedString(value.name, 250) && value.path == path
+        && value.size is int && value.size > 0 && value.size <= maxBytes
+        && (value.mimeType == 'application/pdf' || (isExam && value.mimeType in [
+          'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ]));
+    }
+    function statusValid(value) {
+      return value in ['ready', 'grading', 'needs_review', 'needs_approval', 'finalized'];
+    }
+    function leaseValid(lease) {
+      return lease is map && lease.keys().hasOnly(['id', 'expiresAt']) && boundedString(lease.id, 100)
+        && lease.expiresAt is timestamp && lease.expiresAt > request.time
+        && lease.expiresAt <= request.time + duration.value(6, 'm');
+    }
+    function changeLease() {
+      let previous = resource.data.get('lease', null);
+      let next = request.resource.data.get('lease', null);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lease'])
+        && (next == null || (resource.data.status != 'finalized' && leaseValid(next)
+          && (previous == null || previous.expiresAt <= request.time || previous.id == next.id)));
+    }
+    function attemptData(attemptId, stages) {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+        'id', 'stage', 'route', 'status', 'source', 'questionId', 'page', 'reason', 'tokens', 'createdAt'
+      ]) && data.id == attemptId && data.stage in stages && data.route in ['device', 'cloud']
+        && data.get('source', 'cloud') in ['device', 'cloud']
+        && data.status in ['started', 'accepted', 'rejected', 'failed'] && data.createdAt is int
+        && data.get('reason', '') is string && data.get('reason', '').size() <= 2000;
+    }
+    function finishAttempt() {
+      return resource.data.status == 'started' && request.resource.data.status != 'started'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'source', 'reason', 'tokens']);
+    }
+    match /teachers/{uid}/exams/{examId} {
+      allow get, list: if teacherOwner(uid);
+      allow create: if teacherOwner(uid) && newUpload(request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          'id', 'title', 'createdAt', 'questionFile', 'modelFile', 'lifecycle', 'uploadExpiresAt'
+        ]) && request.resource.data.id == examId && boundedString(request.resource.data.title, 200)
+        && request.resource.data.createdAt is int
+        && fileMetadata(request.resource.data.questionFile, 'teachers/' + uid + '/exams/' + examId + '/question', 12582912, true)
+        && fileMetadata(request.resource.data.modelFile, 'teachers/' + uid + '/exams/' + examId + '/model', 12582912, true)
+        && request.resource.data.questionFile.size + request.resource.data.modelFile.size <= 12582912;
+      allow update: if teacherOwner(uid) && (closingUpload() || (
+        resource.data.lifecycle == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rubricVersionId'])
+        && boundedString(request.resource.data.rubricVersionId, 128)
+        && existsAfter(/databases/$(database)/documents/teachers/$(uid)/exams/$(examId)/rubrics/$(request.resource.data.rubricVersionId))
+      ));
+      match /rubrics/{versionId} {
+        allow get, list: if teacherOwner(uid) && activeExam(uid, examId);
+        allow create: if teacherOwner(uid) && activeExam(uid, examId)
+          && request.resource.data.keys().hasOnly(['versionId', 'createdAt', 'questions', 'choiceGroups'])
+          && request.resource.data.versionId == versionId && request.resource.data.createdAt is int
+          && request.resource.data.questions is list && request.resource.data.questions.size() > 0
+          && request.resource.data.choiceGroups is list
+          && getAfter(examPath(uid, examId)).data.get('rubricVersionId', '') == versionId;
+      }
+      match /attempts/{attemptId} {
+        allow get, list: if teacherOwner(uid) && activeExam(uid, examId);
+        allow create: if teacherOwner(uid) && activeExam(uid, examId) && attemptData(attemptId, ['rubric']);
+        allow update: if teacherOwner(uid) && activeExam(uid, examId) && attemptData(attemptId, ['rubric']) && finishAttempt();
+      }
+      match /submissions/{submissionId} {
+        allow get, list: if teacherOwner(uid) && activeExam(uid, examId);
+        allow create: if teacherOwner(uid) && activeExam(uid, examId) && newUpload(request.resource.data)
+          && request.resource.data.keys().hasOnly([
+            'id', 'examId', 'studentReference', 'createdAt', 'paper', 'rubricVersionId', 'pageCount', 'status',
+            'mappings', 'results', 'completedPages', 'layoutReviewPages', 'masks', 'excludedPages', 'updatedAt',
+            'lifecycle', 'uploadExpiresAt'
+          ]) && request.resource.data.id == submissionId && request.resource.data.examId == examId
+          && boundedString(request.resource.data.studentReference, 120)
+          && request.resource.data.createdAt is int && request.resource.data.updatedAt is int
+          && request.resource.data.pageCount is int && request.resource.data.pageCount >= 1 && request.resource.data.pageCount <= 30
+          && boundedString(request.resource.data.rubricVersionId, 128)
+          && request.resource.data.rubricVersionId == get(examPath(uid, examId)).data.get('rubricVersionId', '')
+          && fileMetadata(request.resource.data.paper, 'teachers/' + uid + '/exams/' + examId + '/submissions/' + submissionId + '/paper', 31457280, false)
+          && request.resource.data.status == 'ready' && request.resource.data.mappings == {} && request.resource.data.results == {}
+          && request.resource.data.completedPages == [] && request.resource.data.layoutReviewPages == []
+          && request.resource.data.masks == [] && request.resource.data.excludedPages == [];
+        allow update: if teacherOwner(uid) && activeExam(uid, examId) && (closingUpload() || (
+          resource.data.lifecycle == 'active' && (changeLease() || (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'mappings', 'results', 'completedPages', 'layoutReviewPages', 'masks', 'excludedPages', 'updatedAt'
+            ]) && statusValid(request.resource.data.status) && request.resource.data.updatedAt is int
+            && request.resource.data.mappings is map && request.resource.data.results is map
+            && request.resource.data.completedPages is list && request.resource.data.layoutReviewPages is list
+            && request.resource.data.masks is list && request.resource.data.excludedPages is list
+          ))
+        ));
+        match /attempts/{attemptId} {
+          allow get, list: if teacherOwner(uid) && activeExam(uid, examId) && activeSubmission(uid, examId, submissionId);
+          allow create: if teacherOwner(uid) && activeExam(uid, examId) && activeSubmission(uid, examId, submissionId)
+            && attemptData(attemptId, ['layout', 'grading']);
+          allow update: if teacherOwner(uid) && activeExam(uid, examId) && activeSubmission(uid, examId, submissionId)
+            && attemptData(attemptId, ['layout', 'grading']) && finishAttempt();
+        }
+      }
+    }
+  }
+}

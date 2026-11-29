@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-pages/
+.env
+.env.*
+!.env.example
+.firebase/
+.firebaserc
+service-account*.json
+*serviceAccountKey*.json
+*.pem
+*.p12
+*.log
+.DS_Store
+
+benchmark/

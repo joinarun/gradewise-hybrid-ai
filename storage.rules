@@ -1,0 +1,49 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function teacherOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.schoolTeacher == true
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function examRecord(uid, examId) {
+      return firestore.get(/databases/(default)/documents/teachers/$(uid)/exams/$(examId));
+    }
+    function submissionRecord(uid, examId, submissionId) {
+      return firestore.get(/databases/(default)/documents/teachers/$(uid)/exams/$(examId)/submissions/$(submissionId));
+    }
+    function active(record) {
+      return record != null && record.data.lifecycle == 'active';
+    }
+    function uploadMatches(record, file, sizeLimit) {
+      return record.lifecycle == 'uploading' && request.time < record.uploadExpiresAt
+        && request.resource.size <= sizeLimit && request.resource.size == file.size
+        && request.resource.contentType == file.mimeType;
+    }
+    function examUploadMatches(exam, slot) {
+      let file = slot == 'question' ? exam.questionFile : exam.modelFile;
+      return uploadMatches(exam, file, 12582912);
+    }
+    function allowExamUpload(uid, examId, slot) {
+      let exam = examRecord(uid, examId);
+      return exam != null && examUploadMatches(exam.data, slot);
+    }
+    function allowSubmissionUpload(uid, examId, submissionId) {
+      let submission = submissionRecord(uid, examId, submissionId);
+      return submission != null && request.resource.contentType == 'application/pdf'
+        && uploadMatches(submission.data, submission.data.paper, 31457280);
+    }
+    match /teachers/{uid}/exams/{examId}/{slot} {
+      allow get: if teacherOwner(uid) && slot in ['question', 'model'] && active(examRecord(uid, examId));
+      allow create: if teacherOwner(uid) && slot in ['question', 'model'] && allowExamUpload(uid, examId, slot);
+    }
+    match /teachers/{uid}/exams/{examId}/submissions/{submissionId}/paper {
+      allow get: if teacherOwner(uid) && active(examRecord(uid, examId))
+        && active(submissionRecord(uid, examId, submissionId));
+      allow create: if teacherOwner(uid) && active(examRecord(uid, examId))
+        && allowSubmissionUpload(uid, examId, submissionId);
+    }
+  }
+}
