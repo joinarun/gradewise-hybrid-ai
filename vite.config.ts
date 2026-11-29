@@ -29,16 +29,24 @@ function verifyBenchmark(env: Record<string, string | undefined>): string | unde
 
 export default defineConfig(({ mode }) => {
   const pages = mode === 'pages'
-  const env = pages ? {} : loadEnv(mode, process.cwd(), ['VITE_', 'GRADEWISE_'])
+  const mobile = mode === 'mobile'
+  const standalone = pages || mobile
+  const env = standalone ? {} : loadEnv(mode, process.cwd(), ['VITE_', 'GRADEWISE_'])
   const benchmarkWaived = env.VITE_ENABLE_AUTO_FINALIZE === 'true'
     && env.GRADEWISE_WAIVE_AUTO_FINALIZE_BENCHMARK === 'true'
   const benchmarkKey = benchmarkWaived ? undefined : verifyBenchmark(env)
   return {
-    ...(pages && {
-      base: '/gradewise-hybrid-ai/',
+    ...(standalone && {
+      base: pages ? '/gradewise-hybrid-ai/' : './',
       envDir: false,
       envPrefix: [],
       publicDir: false,
+    }),
+    ...(mobile && {
+      resolve: { alias: [
+        { find: /^pdfjs-dist$/, replacement: 'pdfjs-dist/legacy/build/pdf.mjs' },
+        { find: /^pdfjs-dist\/build\/pdf\.worker\.min\.mjs/, replacement: 'pdfjs-dist/legacy/build/pdf.worker.min.mjs' },
+      ] },
     }),
     plugins: [react()],
     define: {
@@ -47,6 +55,7 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       ...(pages && { outDir: 'dist-pages' }),
+      ...(mobile && { outDir: 'dist-mobile' }),
       rollupOptions: {
         output: {
           manualChunks(id) {

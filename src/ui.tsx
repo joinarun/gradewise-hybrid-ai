@@ -100,6 +100,47 @@ export function formatDate(timestamp: number) {
 }
 
 export async function downloadBlob(blob: Blob, fileName: string) {
+  if (import.meta.env.MODE === 'mobile' && blob.type === 'application/pdf') {
+    const host = window as Window & {
+      GradeWiseAndroid?: { postMessage(message: string): void; onmessage: ((event: MessageEvent<string>) => void) | null }
+      webkit?: { messageHandlers: { gradeWiseExport?: { postMessage(message: { filename: string; base64: string }): void } } }
+    }
+    const android = host.GradeWiseAndroid
+    const ios = host.webkit?.messageHandlers?.gradeWiseExport
+    if (android || ios) {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onerror = () => reject(reader.error)
+        reader.onload = () => {
+          const encoded = String(reader.result).split(',')[1]
+          if (encoded) resolve(encoded)
+          else reject(new Error('The PDF could not be prepared for export.'))
+        }
+        reader.readAsDataURL(blob)
+      })
+      const message = { filename: fileName, base64 }
+      if (android) {
+        await new Promise<void>((resolve, reject) => {
+          android.onmessage = event => {
+            android.onmessage = null
+            try {
+              const result = JSON.parse(event.data) as { status: string; message?: string }
+              if (result.status === 'saved' || result.status === 'cancelled') resolve()
+              else reject(new Error(result.message || 'The PDF could not be saved.'))
+            } catch {
+              reject(new Error('The PDF save result could not be read.'))
+            }
+          }
+          try { android.postMessage(JSON.stringify(message)) }
+          catch (error) {
+            android.onmessage = null
+            reject(error)
+          }
+        })
+      } else ios?.postMessage(message)
+      return
+    }
+  }
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

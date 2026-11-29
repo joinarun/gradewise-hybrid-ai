@@ -38,7 +38,7 @@ async function verifyTeacher(user: User | null): Promise<Teacher | null> {
 }
 
 export function initializePlatform(): Platform | null {
-  if (import.meta.env.MODE === 'pages') return null;
+  if (import.meta.env.MODE === 'pages' || import.meta.env.MODE === 'mobile') return null;
   if (platform !== undefined) return platform;
 
   const config = {

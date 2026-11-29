@@ -18,6 +18,7 @@ Open the URL Vite prints, select the sample paper, and choose **Evaluate paper**
 ## Deployment and project materials
 
 - [Deployment guide](docs/deployment.md) covers local testing, connecting Firebase, deploying a school instance, and publishing the offline demo.
+- [Android and iOS](mobile/README.md) covers building and installing the bundled offline sample apps and exporting a corrected PDF.
 - [Architecture and AI routing](docs/architecture.md) shows the components, data flow, and on-device versus cloud decisions.
 - [Teacher guide](docs/teacher-guide.md) covers rubrics, evaluation, resolving flags, and exporting results.
 - [PowerPoint presentation](docs/GradeWise-Hybrid-AI.pptx) describes the project, teacher workflow, and deployment.

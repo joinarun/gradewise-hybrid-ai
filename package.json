@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:pages": "tsc --noEmit && vite build --mode pages && node scripts/build-pages-worker.mjs",
+    "build:mobile": "tsc --noEmit && vite build --mode mobile",
     "preview": "vite preview",
     "preview:pages": "vite preview --mode pages",
     "test": "vitest run",

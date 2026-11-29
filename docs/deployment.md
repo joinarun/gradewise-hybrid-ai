@@ -6,6 +6,7 @@
 | Local app with test Firebase | Live authentication, storage, and AI from Vite on localhost. Uses an isolated Firebase test project. |
 | Firebase Hosting | School workspace with authenticated access, private storage, actual hybrid grading, and corrected PDFs. |
 | GitHub Pages | Public synthetic sample. Available offline after a successful online visit and cache setup. |
+| Android and iOS apps | Bundled synthetic sample, offline from first launch, with native PDF export. [Build and install the mobile apps](../mobile/README.md). |
 
 ## Run locally
 

@@ -9,6 +9,7 @@ import type { Workspace } from './workspace'
 
 const PaperDetail = lazy(() => import('./paper').then(module => ({ default: module.PaperDetail })))
 const getRoute = () => window.location.hash.slice(1) || '/exams'
+const isMobileBuild = import.meta.env.MODE === 'mobile'
 const platform = initializePlatform()
 let sample: Promise<Workspace> | undefined
 
@@ -100,7 +101,7 @@ export default function App() {
         <div className="top-location"><BookOpen size={17} /><span>GradeWise</span><span className="top-divider">/</span><strong>{screen === 'exams' ? 'Exams' : screen === 'usage' ? 'AI usage' : 'Settings'}</strong></div>
         <div className="top-actions">
           {workspace.sample ? <span className="sample-label"><span />Sample workspace</span> : <span className="production-label"><ShieldCheck size={14} /> School workspace</span>}
-          {offlineReady && <span className="production-label" role="status"><Check size={14} />Offline ready</span>}
+          {(offlineReady || isMobileBuild) && <span className="production-label" role="status"><Check size={14} />Offline ready</span>}
           <div className="profile-wrap"><button className="profile" onClick={() => setProfileMenu(value => !value)} aria-expanded={profileMenu} aria-label="Account options">
             <span className="avatar">{initials}</span><span>{workspace.teacher.name}</span><ChevronDown size={14} />
           </button>
@@ -166,7 +167,7 @@ function Settings({ workspace }: { workspace: Workspace }) {
       .catch(failure => setError(errorMessage(failure))).finally(() => setBusy(false))
   }
   return <>
-    <PageHeader title="Settings" description="Manage this browser’s grading capabilities." />
+    <PageHeader title="Settings" description={isMobileBuild ? 'See how grading works in the offline sample.' : 'Manage this browser’s grading capabilities.'} />
     <div className="stack">
       <section className="panel padded settings-row">
         <div className="icon-tile"><Cpu size={23} /></div><div><h2>On-device AI</h2>

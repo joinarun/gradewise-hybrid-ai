@@ -1,6 +1,9 @@
 node_modules/
 dist/
 dist-pages/
+dist-mobile/
+mobile/ios/build/
+xcuserdata/
 .env
 .env.*
 !.env.example
