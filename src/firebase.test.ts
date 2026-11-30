@@ -4,7 +4,7 @@ import { signInErrorMessage, signInTeacher, watchTeacher, type Platform } from '
 const auth = vi.hoisted(() => ({ signInWithEmailAndPassword: vi.fn(), signOut: vi.fn(), onIdTokenChanged: vi.fn() }))
 vi.mock('firebase/auth', async importOriginal => ({ ...await importOriginal<typeof import('firebase/auth')>(), ...auth }))
 
-const approvedEmail = 'demo-judge-fixture@gradewise-tests.invalid'
+const approvedEmail = 'approved-teacher-fixture@judges.gradewise.example'
 const password = ' sample password '
 
 function makePlatform(options?: {
