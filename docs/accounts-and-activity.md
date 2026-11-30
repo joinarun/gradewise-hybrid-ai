@@ -5,8 +5,8 @@ GradeWise uses admin-provisioned Firebase Authentication accounts. Each account 
 ## Configure Identity Platform
 
 1. Upgrade the Firebase project to **Firebase Authentication with Identity Platform**. Add the hosting domains to **Authentication → Settings → Authorized domains**.
-2. Enable **Email/Password** and disable **Email link**, **Google**, and other unused providers. In the Identity Platform REST project configuration, verify `signIn.email.enabled=true`, `signIn.email.passwordRequired=true`, and `client.permissions.disabledUserSignup=true`. Update the project config using `projects.updateConfig` with a field mask for the settings being changed. [Identity Platform config reference](https://cloud.google.com/identity-platform/docs/reference/rest/v2/Config) · [Update project configuration](https://cloud.google.com/identity-platform/docs/reference/rest/v2/projects/updateConfig)
-3. Enable the reCAPTCHA Enterprise API and configure the Identity Platform managed integration for **Email/Password**. Verify `recaptchaConfig.emailPasswordEnforcementState=ENFORCE` before rollout. To validate your sign-in flow and score threshold before turning on enforcement in a new project, use `AUDIT` in a test environment. Identity Platform manages the sign-in keys. Configure the separate App Check key as described in the [deployment guide](deployment.md#1-provision-the-project-and-services). [Identity Platform reCAPTCHA integration](https://cloud.google.com/identity-platform/docs/recaptcha-enterprise)
+2. Enable **Email/Password** and disable **Email link**, **Google**, and other unused providers. Set `signIn.email.enabled`, `signIn.email.passwordRequired`, `client.permissions.disabledUserSignup`, and `client.permissions.disabledUserDeletion` to `true`. Use `projects.updateConfig` with a field mask for the settings being changed. [Identity Platform config reference](https://cloud.google.com/identity-platform/docs/reference/rest/v2/Config) · [Update project configuration](https://cloud.google.com/identity-platform/docs/reference/rest/v2/projects/updateConfig)
+3. Enable the reCAPTCHA Enterprise API. Provision the `identitytoolkit.googleapis.com` service identity and grant it `roles/identitytoolkit.serviceAgent` in the Firebase project so that it can create and use the managed sign-in keys. Configure the **Email/Password** integration in `AUDIT` mode, validate that a browser receives the managed configuration and can sign in, then verify `recaptchaConfig.emailPasswordEnforcementState=ENFORCE`. Configure the separate App Check key as described in the [deployment guide](deployment.md#1-provision-the-project-and-services). [Identity Platform reCAPTCHA integration](https://cloud.google.com/identity-platform/docs/recaptcha-enterprise)
 4. Deploy the sign-in and create blocking functions from this repository. Account creation is restricted to administrators. The sign-in hook requires a password sign-in and a verified account email in `SCHOOL_ALLOWED_EMAILS`. It issues the workspace claim used by the client and rules. Keep authenticated-users mode and Firebase App Check enforcement enabled. [Authentication blocking functions](https://firebase.google.com/docs/auth/extend-with-blocking-functions)
 
 ## Provision individual accounts
@@ -25,7 +25,7 @@ npm ci --prefix functions
   read -rs -p "New account password: " GRADEWISE_ACCOUNT_PASSWORD
   printf '\n'
   export GRADEWISE_ACCOUNT_EMAIL GRADEWISE_ACCOUNT_PASSWORD
-  node --input-type=module <<'NODE'
+  GOOGLE_CLOUD_QUOTA_PROJECT="$GRADEWISE_PROJECT_ID" node --input-type=module <<'NODE'
 import { applicationDefault, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 

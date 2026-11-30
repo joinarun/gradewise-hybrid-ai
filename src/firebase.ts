@@ -19,6 +19,7 @@ import type { Teacher, WorkspaceRepository } from './types';
 
 export interface Platform {
   auth: Auth;
+  recaptchaReady: Promise<void>;
   repository: WorkspaceRepository;
   ai: () => AI;
   autoFinalize: boolean;
@@ -90,7 +91,6 @@ export function initializePlatform(): Platform | null {
     isTokenAutoRefreshEnabled: true,
   });
   const auth = initializeAuth(app, { persistence: browserSessionPersistence });
-  void initializeRecaptchaConfig(auth).catch(() => undefined);
   const requireTeacher = () => {
     const teacher = verifiedTeachers.get(auth);
     if (!teacher || auth.currentUser?.uid !== teacher.uid) {
@@ -103,6 +103,7 @@ export function initializePlatform(): Platform | null {
   const benchmarkKey = import.meta.env.VITE_BENCHMARK_KEY?.trim();
   platform = {
     auth,
+    recaptchaReady: initializeRecaptchaConfig(auth).catch(() => undefined),
     repository: new FirebaseWorkspaceRepository(
       initializeFirestore(app, { ignoreUndefinedProperties: true }), getStorage(app), getFunctions(app, region), requireTeacher,
     ),
@@ -119,6 +120,7 @@ export function initializePlatform(): Platform | null {
 export async function signInTeacher(platform: Platform, identifier: string, password: string): Promise<void> {
   const email = teacherEmail(identifier);
   if (!email || !password) throw new Error(CREDENTIAL_FAILURE);
+  await platform.recaptchaReady;
   const { user } = await signInWithEmailAndPassword(platform.auth, email, password);
   try {
     const teacher = await verifyTeacher(user);

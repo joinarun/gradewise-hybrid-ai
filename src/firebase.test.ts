@@ -19,7 +19,7 @@ function makePlatform(options?: {
       claims: { schoolTeacher: true, email_verified: true, email: approvedEmail, ...options?.claims },
     }),
   }
-  const platform = { auth: { currentUser: user } } as unknown as Platform
+  const platform = { auth: { currentUser: user }, recaptchaReady: Promise.resolve() } as unknown as Platform
   auth.signInWithEmailAndPassword.mockResolvedValue({ user })
   auth.onIdTokenChanged.mockImplementation((_auth, listener) => {
     void listener(user)
@@ -34,6 +34,17 @@ beforeEach(() => {
 })
 
 describe('GradeWise password sign-in', () => {
+  it('waits for the managed reCAPTCHA configuration before sending credentials', async () => {
+    const platform = makePlatform()
+    const ready = Promise.withResolvers<void>()
+    platform.recaptchaReady = ready.promise
+    const signIn = signInTeacher(platform, 'Approved-Teacher-Fixture', password)
+    expect(auth.signInWithEmailAndPassword).not.toHaveBeenCalled()
+    ready.resolve()
+    await signIn
+    expect(auth.signInWithEmailAndPassword).toHaveBeenCalledTimes(1)
+  })
+
   it('normalizes a short alias and leaves the password untouched', async () => {
     const platform = makePlatform()
     await signInTeacher(platform, ' Approved-Teacher-Fixture ', password)
