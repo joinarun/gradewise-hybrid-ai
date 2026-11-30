@@ -4,8 +4,10 @@
 
 1. Open [GradeWise Hybrid AI](https://workspace.example.invalid/).
 2. Enter the **Username or email** and **Password** provided privately by the event organizer. If you received a short username, enter it as given.
-3. Choose **Sign in**. Your exam list starts empty, and work you create is saved under your account. Please use synthetic material for judging.
+3. Choose **Sign in**. Work you create is saved to the judge workspace. Judges who use the same login share that workspace. Use synthetic material and give your exam a recognizable test title.
 4. Sign out when you finish, especially on a shared computer. If credentials are missing or fail, contact the organizer privately. Keep passwords out of GitHub and screenshots.
+
+Sign-in uses reCAPTCHA in the background. If the browser blocks the security check, allow reCAPTCHA on this site, reload, and try again.
 
 ## Walk through an evaluation
 

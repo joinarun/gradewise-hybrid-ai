@@ -36,11 +36,11 @@ beforeEach(() => {
 describe('GradeWise password sign-in', () => {
   it('waits for the managed reCAPTCHA configuration before sending credentials', async () => {
     const platform = makePlatform()
-    const ready = Promise.withResolvers<void>()
-    platform.recaptchaReady = ready.promise
+    let markReady!: () => void
+    platform.recaptchaReady = new Promise<void>(resolve => { markReady = resolve })
     const signIn = signInTeacher(platform, 'Approved-Teacher-Fixture', password)
     expect(auth.signInWithEmailAndPassword).not.toHaveBeenCalled()
-    ready.resolve()
+    markReady()
     await signIn
     expect(auth.signInWithEmailAndPassword).toHaveBeenCalledTimes(1)
   })
