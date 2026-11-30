@@ -80,7 +80,7 @@ Update the private roster and redeploy Functions when approved emails change. Wh
 gcloud logging metrics create gradewise_page_requests \
   --project "$GRADEWISE_PROJECT_ID" \
   --description "GradeWise Hosting page requests" \
-  --log-filter='resource.type="firebase_domain" AND log_id("webrequests") AND httpRequest.requestMethod="GET" AND httpRequest.requestUrl =~ "^https://[^/?#]+(/(index[.]html)?)?([?][^#]*)?$"'
+  --log-filter='resource.type="firebase_domain" AND log_id("firebasehosting.googleapis.com/webrequests") AND httpRequest.requestMethod="GET" AND httpRequest.status>=200 AND httpRequest.status<400 AND httpRequest.requestUrl =~ "^https://[^/?#]+(/(index[.]html)?)?([?][^#]*)?$"'
 
 gcloud logging metrics create gradewise_approved_signins \
   --project "$GRADEWISE_PROJECT_ID" \
