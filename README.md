@@ -6,7 +6,9 @@ Firebase AI Logic connects the browser to on-device Gemini Nano and cloud Gemini
 
 ## Try the sample
 
-Open the [GitHub Pages demo](https://joinarun.github.io/gradewise-hybrid-ai/) or run it locally with Node.js 22.13+ or 24 LTS.
+Judges with access credentials can sign in to the [live workspace](https://workspace.example.invalid/) and follow the [judge guide](docs/judge-guide.md). The live sign-in page also offers a synthetic sample that anyone can open. The [GitHub Pages demo](https://joinarun.github.io/gradewise-hybrid-ai/) runs the same sample without an account.
+
+To run the sample locally, use Node.js 22.13+ or 24 LTS.
 
 ```sh
 npm ci
@@ -18,6 +20,7 @@ Open the URL Vite prints, select the sample paper, and choose **Evaluate paper**
 ## Deployment and project materials
 
 - [Deployment guide](docs/deployment.md) covers local testing, connecting Firebase, deploying a school instance, and publishing the offline demo.
+- [Account and activity setup](docs/accounts-and-activity.md) covers admin-provisioned accounts, migration, and the organizer’s activity dashboard.
 - [Android and iOS](mobile/README.md) covers building and installing the bundled offline sample apps and exporting a corrected PDF.
 - [Architecture and AI routing](docs/architecture.md) shows the components, data flow, and on-device versus cloud decisions.
 - [Teacher guide](docs/teacher-guide.md) covers rubrics, evaluation, resolving flags, and exporting results.

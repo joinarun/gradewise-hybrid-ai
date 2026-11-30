@@ -2,7 +2,7 @@
 
 ## Components and data flow
 
-The React app runs the evaluation workflow in the teacher’s browser. Firebase hosts the app, authenticates teachers, stores private workspaces, and provides the cloud AI endpoint. Cloud Functions check the teacher roster at sign-in and delete workspace records on request.
+The React app runs the evaluation workflow in the teacher’s browser. Firebase hosts the app, authenticates provisioned accounts, stores private workspaces, and provides the cloud AI endpoint. Cloud Functions check the approved roster at sign-in, delete workspace records on request, and read aggregate activity for organizers.
 
 ```mermaid
 flowchart LR
@@ -27,26 +27,34 @@ flowchart LR
 
   subgraph Firebase["School Firebase project"]
     Hosting["Firebase Hosting"]
-    Auth["Firebase Auth<br/>Identity Platform"]
-    Hooks["Cloud Functions<br/>Verified teacher roster"]
+    Auth["Identity Platform<br/>Password and reCAPTCHA Enterprise"]
+    Hooks["Cloud Functions<br/>Verified workspace roster"]
     Store["Cloud Storage<br/>Original files"]
     DB["Cloud Firestore<br/>Rubrics, results, attempts"]
     Delete["Cloud Function<br/>Workspace deletion"]
+    Activity["Cloud Function<br/>Organizer activity"]
+    Metrics["Cloud Monitoring<br/>Activity counters"]
     Cloud["Firebase AI Logic API<br/>Cloud Gemini on Agent Platform"]
     Auth --> Hooks
     Delete --> Store
     Delete --> DB
+    Hosting -->|Page requests| Metrics
+    Hooks -->|Approved password sign-ins| Metrics
+    Activity -->|Reads counts| Metrics
   end
 
   Hosting -->|Serves the web app| App
-  App -->|Google sign-in| Auth
+  App -->|Username or email and password| Auth
   App <-->|Private original files| Store
   App <-->|Teacher-scoped records| DB
   App -->|App Check and teacher token| Delete
+  App <-->|App Check and organizer token| Activity
   SDK <-->|Auth and App Check| Cloud
 ```
 
 Firestore and Storage requests use App Check and teacher-specific Security Rules. The deletion function also checks App Check, the teacher’s sign-in claims, and the roster.
+
+Hosting request logs and approved password sign-in events feed Cloud Monitoring counters. The Activity callable returns summed counts to signed-in organizers with the `workspaceOrganizer` claim and a valid App Check token. The dashboard shows aggregate page requests and approved sign-ins over 24 hours and 7 days.
 
 ### What the models receive
 

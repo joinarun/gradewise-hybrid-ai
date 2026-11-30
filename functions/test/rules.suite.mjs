@@ -8,7 +8,8 @@ import { getBytes, ref, uploadBytes } from 'firebase/storage';
 const projectId = 'demo-gradewise';
 const filename = 'teachers/teacher-1/exams/exam-1';
 const studentPath = `${filename}/submissions/paper-1`;
-const verifiedGoogle = { schoolTeacher: true, email_verified: true, firebase: { sign_in_provider: 'google.com' } };
+const verifiedPassword = { schoolTeacher: true, email_verified: true, firebase: { sign_in_provider: 'password' } };
+const otherProvider = (signInProvider) => ({ ...verifiedPassword, firebase: { sign_in_provider: signInProvider } });
 const wordMime = 'application/msword';
 const pdfMime = 'application/pdf';
 const binary = new Uint8Array([37, 80, 68, 70]);
@@ -28,7 +29,7 @@ beforeEach(async () => {
   await environment.clearStorage();
 });
 
-function context(uid = 'teacher-1', claims = verifiedGoogle) {
+function context(uid = 'teacher-1', claims = verifiedPassword) {
   return environment.authenticatedContext(uid, claims);
 }
 
@@ -55,14 +56,16 @@ async function seedActiveExam() {
   });
 }
 
-test('school claims, Google verification, and record ownership protect metadata', async () => {
+test('school claims, verified password sign-in, and record ownership protect metadata', async () => {
   await seedActiveExam();
   await assertSucceeds(getDoc(doc(context().firestore(), filename)));
   await assertFails(getDoc(doc(context('teacher-2').firestore(), filename)));
   await assertFails(getDocs(collection(context('teacher-2').firestore(), 'teachers/teacher-1/exams')));
-  await assertFails(getDoc(doc(context('teacher-1', { ...verifiedGoogle, schoolTeacher: false }).firestore(), filename)));
-  await assertFails(getDoc(doc(context('teacher-1', { ...verifiedGoogle, email_verified: false }).firestore(), filename)));
-  await assertFails(getDoc(doc(context('teacher-1', { ...verifiedGoogle, firebase: { sign_in_provider: 'password' } }).firestore(), filename)));
+  await assertFails(getDoc(doc(context('teacher-1', { ...verifiedPassword, schoolTeacher: false }).firestore(), filename)));
+  await assertFails(getDoc(doc(context('teacher-1', { ...verifiedPassword, email_verified: false }).firestore(), filename)));
+  for (const provider of ['google.com', 'anonymous', 'custom']) {
+    await assertFails(getDoc(doc(context('teacher-1', otherProvider(provider)).firestore(), filename)));
+  }
   await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), filename)));
 });
 
@@ -77,6 +80,7 @@ test('only declared, owner-scoped and immutable files may be uploaded or read', 
   await assertSucceeds(setDoc(exam, newExam()));
   await assertFails(uploadBytes(question, binary, { contentType: pdfMime }));
   await assertFails(uploadBytes(ref(context('teacher-2').storage(), question.fullPath), binary, { contentType: wordMime }));
+  await assertFails(uploadBytes(ref(context('teacher-1', otherProvider('google.com')).storage(), question.fullPath), binary, { contentType: wordMime }));
   await assertSucceeds(uploadBytes(question, binary, { contentType: wordMime }));
   await assertFails(getBytes(question));
   await assertSucceeds(updateDoc(exam, { lifecycle: 'active', uploadExpiresAt: null }));
@@ -84,6 +88,10 @@ test('only declared, owner-scoped and immutable files may be uploaded or read', 
   assert.equal(bytes.byteLength, binary.length);
   await assertFails(getBytes(ref(context('teacher-2').storage(), question.fullPath)));
   await assertFails(getBytes(ref(context('teacher-1', {}).storage(), question.fullPath)));
+  await assertFails(getBytes(ref(context('teacher-1', { ...verifiedPassword, email_verified: false }).storage(), question.fullPath)));
+  for (const provider of ['google.com', 'anonymous', 'custom']) {
+    await assertFails(getBytes(ref(context('teacher-1', otherProvider(provider)).storage(), question.fullPath)));
+  }
   await assertFails(uploadBytes(question, binary, { contentType: wordMime }));
 });
 
@@ -163,11 +171,11 @@ test('a deletion retry removes the owned paper, its metadata, and nested attempt
   const attemptPath = `${studentPath}/attempts/attempt-1`;
   await setDoc(doc(owner.firestore(), attemptPath), { id: 'attempt-1', stage: 'grading', route: 'device', status: 'started', createdAt: Date.now() });
   const data = { examId: 'exam-1', submissionId: 'paper-1' };
-  await deleteWorkspaceRecord.run({ auth: { uid: 'teacher-2', token: { ...verifiedGoogle, email: 'two@school.example' } }, data });
+  await deleteWorkspaceRecord.run({ auth: { uid: 'teacher-2', token: { ...verifiedPassword, email: 'two@school.example' } }, data });
   assert.equal((await admin.doc(studentPath).get()).exists, true);
   assert.equal((await bucket.file(object.fullPath).exists())[0], true);
   await admin.doc(studentPath).update({ lifecycle: 'deleting', uploadExpiresAt: null });
-  const request = { auth: { uid: 'teacher-1', token: { ...verifiedGoogle, email: 'one@school.example' } }, data };
+  const request = { auth: { uid: 'teacher-1', token: { ...verifiedPassword, email: 'one@school.example' } }, data };
   await deleteWorkspaceRecord.run(request);
   await deleteWorkspaceRecord.run(request);
   assert.equal((await admin.doc(studentPath).get()).exists, false);

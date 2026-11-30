@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Activity, BookOpen, Check, ChevronDown, Cloud, Cpu, FileCheck2, GraduationCap, LayoutGrid, LogOut, Plus, Settings2, ShieldCheck } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Activity, BookOpen, Check, ChevronDown, Cloud, Cpu, FileCheck2, GraduationCap, LayoutGrid, LogOut, Plus, Settings2, ShieldCheck, UsersRound } from 'lucide-react'
+import { ActivityMonitor } from './activity'
 import { createGradingAI } from './ai'
-import { initializePlatform, signInTeacher, watchTeacher } from './firebase'
+import { initializePlatform, signInErrorMessage, signInTeacher, watchTeacher } from './firebase'
 import { Exams, ExamDetail, NewExam } from './exams'
 import { AttemptList, Loading, Notice, PageHeader, SourceMix, errorMessage, useData } from './ui'
 import type { DeviceStatus, Teacher } from './types'
@@ -63,12 +64,14 @@ export default function App() {
     return { repository: platform.repository, ai: { ...gradeAI, generateRubric: rubricAI.generateRubric }, teacher, autoFinalize: platform.autoFinalize }
   }, [isSample, sampleWorkspace, teacher])
 
-  async function signIn() {
-    if (!platform) return
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!platform || signingIn) return
+    const fields = new FormData(event.currentTarget)
     setError('')
     setSigningIn(true)
-    try { await signInTeacher(platform) }
-    catch { setError('Sign-in failed. Use a school Google account on the teacher allowlist.') }
+    try { await signInTeacher(platform, String(fields.get('identifier') ?? ''), String(fields.get('password') ?? '')) }
+    catch (failure) { setError(signInErrorMessage(failure)) }
     finally { setSigningIn(false) }
   }
 
@@ -78,12 +81,17 @@ export default function App() {
     <h1>Grade with a rubric you trust.</h1>
     <p>Review AI-generated rubrics, evaluate handwritten work, and see where on-device and cloud AI contributed.</p>
     {error && <Notice tone="error">{error}</Notice>}
-    {platform && <button className="button primary" disabled={signingIn} onClick={signIn}>{signingIn ? 'Signing in…' : 'Sign in with school Google account'}</button>}
+    {platform && <form className="welcome-sign-in" method="post" onSubmit={signIn} aria-label="Sign in to GradeWise" aria-busy={signingIn}>
+      <label>Username or email<input name="identifier" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={254} required disabled={signingIn} /></label>
+      <label>Password<input name="password" type="password" autoComplete="current-password" required disabled={signingIn} /></label>
+      <button className="button primary" type="submit" disabled={signingIn}>{signingIn ? 'Signing in…' : 'Sign in'}</button>
+    </form>}
     <button className="button secondary" onClick={() => { setError(''); setIsSample(true) }}>Open sample workspace</button>
   </div></main>
 
   const [, section, examId, paperSegment, paperId] = route.split('/')
-  const screen = section === 'usage' ? 'usage' : section === 'settings' ? 'settings' : 'exams'
+  const canViewActivity = Boolean(platform && !workspace.sample && workspace.teacher.canViewActivity === true)
+  const screen = section === 'activity' ? 'activity' : section === 'usage' ? 'usage' : section === 'settings' ? 'settings' : 'exams'
   const initials = workspace.teacher.name.split(' ').slice(0, 2).map(name => name[0]).join('').toUpperCase()
   return <div className="shell">
     <aside className="sidebar">
@@ -92,13 +100,14 @@ export default function App() {
       <nav aria-label="Workspace">
         <a href="#/exams" className={screen === 'exams' ? 'active' : ''} aria-current={screen === 'exams' ? 'page' : undefined}><LayoutGrid size={19} />Exams</a>
         <a href="#/usage" className={screen === 'usage' ? 'active' : ''} aria-current={screen === 'usage' ? 'page' : undefined}><Activity size={19} />AI usage</a>
+        {canViewActivity && <a href="#/activity" className={screen === 'activity' ? 'active' : ''} aria-current={screen === 'activity' ? 'page' : undefined}><UsersRound size={19} />Activity</a>}
         <a href="#/settings" className={screen === 'settings' ? 'active' : ''} aria-current={screen === 'settings' ? 'page' : undefined}><Settings2 size={19} />Settings</a>
       </nav>
       <div className="rail-bottom"><ShieldCheck size={17} />{workspace.sample ? 'Synthetic sample data' : 'Private teacher records'}</div>
     </aside>
     <div className="workspace">
       <header className="topbar">
-        <div className="top-location"><BookOpen size={17} /><span>GradeWise</span><span className="top-divider">/</span><strong>{screen === 'exams' ? 'Exams' : screen === 'usage' ? 'AI usage' : 'Settings'}</strong></div>
+        <div className="top-location"><BookOpen size={17} /><span>GradeWise</span><span className="top-divider">/</span><strong>{screen === 'exams' ? 'Exams' : screen === 'usage' ? 'AI usage' : screen === 'activity' ? 'Activity' : 'Settings'}</strong></div>
         <div className="top-actions">
           {workspace.sample ? <span className="sample-label"><span />Sample workspace</span> : <span className="production-label"><ShieldCheck size={14} /> School workspace</span>}
           {(offlineReady || isMobileBuild) && <span className="production-label" role="status"><Check size={14} />Offline ready</span>}
@@ -116,7 +125,9 @@ export default function App() {
         </div>
       </header>
       <main className="content" key={route + workspace.teacher.uid}>
-        {screen === 'usage' ? <Usage workspace={workspace} />
+        {screen === 'activity' ? (canViewActivity && platform ? <ActivityMonitor platform={platform} />
+          : <><PageHeader title="Activity" /><Notice>This page is available to workspace organizers.</Notice></>)
+          : screen === 'usage' ? <Usage workspace={workspace} />
           : screen === 'settings' ? <Settings workspace={workspace} />
           : examId === 'new' ? <NewExam workspace={workspace} />
           : examId && paperSegment === 'papers' && paperId ? <Suspense fallback={<Loading label="Opening answer paper…" />}><PaperDetail workspace={workspace} examId={examId} paperId={paperId} /></Suspense>

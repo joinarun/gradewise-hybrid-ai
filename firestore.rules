@@ -6,7 +6,7 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.auth.token.schoolTeacher == true
         && request.auth.token.email_verified == true
-        && request.auth.token.firebase.sign_in_provider == 'google.com';
+        && request.auth.token.firebase.sign_in_provider == 'password';
     }
     function examPath(uid, examId) {
       return /databases/$(database)/documents/teachers/$(uid)/exams/$(examId);

@@ -244,6 +244,9 @@ input[type='checkbox'] { accent-color: var(--primary); width: 16px; height: 16px
 .welcome { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse at 50% 0%, #eeedff, #f7f8fc 65%); }
 .welcome-card { display: grid; justify-items: center; text-align: center; gap: 14px; max-width: 525px; padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 12px 50px #38367513; }
 .welcome-card p { color: var(--muted); }
+.welcome-sign-in { display: grid; gap: 12px; width: 100%; max-width: 340px; text-align: left; }
+.welcome-sign-in label { display: grid; gap: 6px; font-weight: 650; }
+.welcome-sign-in .button { justify-content: center; }
 
 @media (max-width: 980px) {
   .shell { grid-template-columns: 180px minmax(0,1fr); }

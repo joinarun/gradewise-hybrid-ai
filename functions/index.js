@@ -1,14 +1,17 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
+import { logger } from 'firebase-functions';
 import { defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { beforeUserCreated, beforeUserSignedIn } from 'firebase-functions/v2/identity';
 
+export { getWorkspaceActivity } from './activity.js';
+
 initializeApp();
 
 const allowedEmails = defineString('SCHOOL_ALLOWED_EMAILS', {
-  description: 'Comma-separated verified school Google email addresses allowed to sign in',
+  description: 'Comma-separated verified workspace email addresses allowed to sign in',
 });
 const authServiceAccount = defineString('TEACHER_AUTH_SERVICE_ACCOUNT', {
   description: 'Service account email for the teacher authentication functions',
@@ -17,36 +20,34 @@ const deletionServiceAccount = defineString('WORKSPACE_DELETION_SERVICE_ACCOUNT'
   description: 'Service account email for the workspace deletion function',
 });
 const REGION = 'us-central1';
+const PASSWORD_SIGN_IN_EVENT = 'providers/cloud.auth/eventTypes/user.beforeSignIn:password';
 
 function onRoster(email) {
-  return typeof email === 'string' && allowedEmails.value()
+  return typeof email === 'string' && email.length > 0 && allowedEmails.value()
     .split(',')
     .some((address) => address.trim().toLowerCase() === email.toLowerCase());
 }
 
-function requireSchoolGoogle(event) {
-  const provider = event.credential?.providerId ?? event.additionalUserInfo?.providerId
-    ?? event.eventType?.split(':').at(-1);
-  if (provider !== 'google.com' || event.data?.emailVerified !== true || !onRoster(event.data.email)) {
-    throw new HttpsError('permission-denied', 'Use a verified school Google address approved by your school.');
-  }
-}
-
 const authFunctionOptions = { region: REGION, serviceAccount: authServiceAccount };
 
-export const restrictAccountCreation = beforeUserCreated(authFunctionOptions, (event) => {
-  requireSchoolGoogle(event);
+export const restrictAccountCreation = beforeUserCreated(authFunctionOptions, () => {
+  throw new HttpsError('permission-denied', 'Ask your workspace administrator to create your account.');
 });
 
 export const approveTeacherSignIn = beforeUserSignedIn(authFunctionOptions, (event) => {
-  requireSchoolGoogle(event);
-  return { customClaims: { schoolTeacher: true } };
+  if (event.eventType !== PASSWORD_SIGN_IN_EVENT || event.data?.emailVerified !== true || !onRoster(event.data.email)) {
+    throw new HttpsError('permission-denied', 'Sign in with your approved workspace email and password.');
+  }
+  const customClaims = { schoolTeacher: true };
+  if (event.data.customClaims?.workspaceOrganizer === true) customClaims.workspaceOrganizer = true;
+  logger.info('GradeWise password sign-in approved', { event: 'gradewise_password_sign_in' });
+  return { customClaims };
 });
 
 function requireCallableTeacher(auth) {
   if (!auth || auth.token.schoolTeacher !== true || auth.token.email_verified !== true
-      || auth.token.firebase?.sign_in_provider !== 'google.com' || !onRoster(auth.token.email)) {
-    throw new HttpsError('permission-denied', 'Sign in with your approved school Google account.');
+      || auth.token.firebase?.sign_in_provider !== 'password' || !onRoster(auth.token.email)) {
+    throw new HttpsError('permission-denied', 'Sign in with your approved workspace email and password.');
   }
   return auth.uid;
 }

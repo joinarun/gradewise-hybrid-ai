@@ -2,12 +2,11 @@ import { AgentPlatformBackend, getAI, type AI } from 'firebase/ai';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { initializeApp } from 'firebase/app';
 import {
-  browserPopupRedirectResolver,
   browserSessionPersistence,
-  GoogleAuthProvider,
   initializeAuth,
+  initializeRecaptchaConfig,
   onIdTokenChanged,
-  signInWithPopup,
+  signInWithEmailAndPassword,
   signOut,
   type Auth,
   type User,
@@ -28,13 +27,40 @@ export interface Platform {
 
 const verifiedTeachers = new WeakMap<Auth, Teacher>();
 let platform: Platform | null | undefined;
+const ACCOUNT_DOMAIN = 'judges.gradewise.example';
+const CREDENTIAL_FAILURE = 'Check the username or email and password provided by your administrator, then try again.';
+
+function teacherEmail(identifier: string): string | null {
+  const normalized = identifier.trim().toLowerCase();
+  if (normalized.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) return normalized;
+  if (/^[a-z0-9][a-z0-9._-]{0,63}$/.test(normalized) && !normalized.endsWith('.') && !normalized.includes('..')) {
+    return `${normalized}@${ACCOUNT_DOMAIN}`;
+  }
+  return null;
+}
+
+export function signInErrorMessage(error: unknown): string {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  if (code === 'auth/network-request-failed' || code === 'auth/timeout') {
+    return 'Check your internet connection and try signing in again.';
+  }
+  if (typeof code === 'string' && (code.includes('recaptcha') || code === 'auth/captcha-check-failed' ||
+      code === 'auth/missing-client-type' || code === 'auth/invalid-client-type')) {
+    return 'The sign-in security check could not finish. Allow reCAPTCHA in your browser, reload the page, and try again.';
+  }
+  if (code === 'auth/too-many-requests') return 'Sign-in is temporarily limited. Wait a few minutes and try again.';
+  return CREDENTIAL_FAILURE;
+}
 
 async function verifyTeacher(user: User | null): Promise<Teacher | null> {
   if (!user?.email || !user.emailVerified) return null;
   const token = await user.getIdTokenResult();
   if (token.claims.schoolTeacher !== true || token.claims.email_verified !== true
-      || token.claims.email !== user.email || token.signInProvider !== 'google.com') return null;
-  return { uid: user.uid, email: user.email, name: user.displayName || user.email };
+      || token.claims.email !== user.email || token.signInProvider !== 'password') return null;
+  return {
+    uid: user.uid, email: user.email, name: user.displayName || user.email,
+    canViewActivity: token.claims.workspaceOrganizer === true,
+  };
 }
 
 export function initializePlatform(): Platform | null {
@@ -63,14 +89,12 @@ export function initializePlatform(): Platform | null {
     provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
     isTokenAutoRefreshEnabled: true,
   });
-  const auth = initializeAuth(app, {
-    persistence: browserSessionPersistence,
-    popupRedirectResolver: browserPopupRedirectResolver,
-  });
+  const auth = initializeAuth(app, { persistence: browserSessionPersistence });
+  void initializeRecaptchaConfig(auth).catch(() => undefined);
   const requireTeacher = () => {
     const teacher = verifiedTeachers.get(auth);
     if (!teacher || auth.currentUser?.uid !== teacher.uid) {
-      throw new Error('Sign in with your approved school Google account.');
+      throw new Error('Sign in with your approved GradeWise account.');
     }
     return teacher.uid;
   };
@@ -92,16 +116,21 @@ export function initializePlatform(): Platform | null {
   return platform;
 }
 
-export async function signInTeacher(platform: Platform): Promise<void> {
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  const { user } = await signInWithPopup(platform.auth, provider);
-  const teacher = await verifyTeacher(user);
-  if (!teacher || platform.auth.currentUser?.uid !== teacher.uid) {
-    if (platform.auth.currentUser?.uid === user.uid) await signOut(platform.auth);
-    throw new Error('This Google account does not have access to the school workspace.');
+export async function signInTeacher(platform: Platform, identifier: string, password: string): Promise<void> {
+  const email = teacherEmail(identifier);
+  if (!email || !password) throw new Error(CREDENTIAL_FAILURE);
+  const { user } = await signInWithEmailAndPassword(platform.auth, email, password);
+  try {
+    const teacher = await verifyTeacher(user);
+    if (!teacher || platform.auth.currentUser?.uid !== teacher.uid) throw new Error(CREDENTIAL_FAILURE);
+    verifiedTeachers.set(platform.auth, teacher);
+  } catch (error) {
+    if (platform.auth.currentUser?.uid === user.uid) {
+      verifiedTeachers.delete(platform.auth);
+      await signOut(platform.auth).catch(() => undefined);
+    }
+    throw error;
   }
-  verifiedTeachers.set(platform.auth, teacher);
 }
 
 export function watchTeacher(

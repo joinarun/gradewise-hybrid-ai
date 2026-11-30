@@ -6,7 +6,7 @@ service firebase.storage {
         && request.auth.uid == uid
         && request.auth.token.schoolTeacher == true
         && request.auth.token.email_verified == true
-        && request.auth.token.firebase.sign_in_provider == 'google.com';
+        && request.auth.token.firebase.sign_in_provider == 'password';
     }
     function examRecord(uid, examId) {
       return firestore.get(/databases/(default)/documents/teachers/$(uid)/exams/$(examId));

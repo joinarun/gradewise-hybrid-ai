@@ -1,6 +1,6 @@
 # Teacher guide
 
-The [public sample](https://joinarun.github.io/gradewise-hybrid-ai/) is for practice with synthetic files. To grade real papers, use your school’s Firebase-hosted workspace and sign in with your approved Google account.
+The [public sample](https://joinarun.github.io/gradewise-hybrid-ai/) is for practice with synthetic files. To grade real papers, use your school’s Firebase-hosted workspace and sign in with the username or email and password provided by your administrator.
 
 ## Create and approve an exam
 
