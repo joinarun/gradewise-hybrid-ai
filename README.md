@@ -6,7 +6,7 @@ Firebase AI Logic connects the browser to on-device Gemini Nano and cloud Gemini
 
 ## Try the sample
 
-Judges with access credentials can sign in to the [live workspace](https://workspace.example.invalid/) and follow the [judge guide](docs/judge-guide.md). The live sign-in page also offers a synthetic sample that anyone can open. The [GitHub Pages demo](https://joinarun.github.io/gradewise-hybrid-ai/) runs the same sample without an account.
+Judges can follow the [judge guide](docs/judge-guide.md) using the workspace URL and sign-in details provided privately by the organizer. The live sign-in page also offers a synthetic sample that anyone with the workspace URL can open. The [GitHub Pages demo](https://joinarun.github.io/gradewise-hybrid-ai/) runs the same sample without an account.
 
 To run the sample locally, use Node.js 22.13+ or 24 LTS.
 

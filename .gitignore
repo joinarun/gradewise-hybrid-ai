@@ -17,3 +17,21 @@ service-account*.json
 .DS_Store
 
 benchmark/
+
+# Local deployment and judging material
+/.private/
+/cors.json
+application_default_credentials.json
+google-services.json
+GoogleService-Info.plist
+*.key
+*.pfx
+*.jks
+*.keystore
+
+# Local submission recordings and slide exports
+/GradeWise AI - Clean Slide Images/
+/GradeWise AI - Clean Slide Images.zip
+/GradeWise AI - Product Demo.mp4
+/GradeWise AI _ Three-minute demo*.pptx
+~$*.pptx

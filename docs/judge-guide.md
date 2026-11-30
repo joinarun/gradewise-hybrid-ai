@@ -2,7 +2,7 @@
 
 ## Sign in to the live workspace
 
-1. Open [GradeWise Hybrid AI](https://workspace.example.invalid/).
+1. Open the workspace URL provided privately by the organizer.
 2. Enter the **Username or email** and **Password** provided privately by the event organizer. If you received a short username, enter it as given.
 3. Choose **Sign in**. Work you create is saved to the judge workspace. Judges who use the same login share that workspace. Use synthetic material and give your exam a recognizable test title.
 4. Sign out when you finish, especially on a shared computer. If credentials are missing or fail, contact the organizer privately. Keep passwords out of GitHub and screenshots.
