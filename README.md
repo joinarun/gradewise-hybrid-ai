@@ -31,3 +31,7 @@ npm run build
 ```
 
 See the [deployment guide](docs/deployment.md#verify-the-local-build) for authentication and Firebase Security Rules tests, and [benchmarking](docs/deployment.md#qualify-automatic-finalization) for enabling automatic finalization on real papers.
+
+## License
+
+Copyright 2026 Arun Kumar. Licensed under the [Apache License, Version 2.0](LICENSE).
